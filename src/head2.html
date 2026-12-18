@@ -83,8 +83,21 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 .leaflet-tooltip{background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt)!important;box-shadow:0 6px 20px rgba(0,0,0,.5)!important;font-size:12px!important;max-width:280px;white-space:normal!important}
 .leaflet-tooltip-top:before{border-top-color:var(--line)!important}
 
-.mk{display:flex;align-items:center;justify-content:center;transition:transform .18s;cursor:pointer;position:relative}
+.mk{display:flex;align-items:center;justify-content:center;transition:transform .18s;cursor:pointer;position:relative;animation:pop .4s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
 .mk:hover{transform:scale(1.2)}
+.mk .ln{position:absolute;inset:-2px;border-radius:50%;border:1.6px solid transparent;pointer-events:none}
+.mk.lA .ln{border-color:rgba(77,163,255,.8)}
+.mk.lB .ln{border-color:rgba(255,159,67,.8)}
+.mk.lX .ln{border-color:rgba(199,146,234,.8)}
+.mk.lN .ln{border-color:rgba(95,214,139,.8)}
+.mk.lX:before{content:"";position:absolute;inset:1px;border-radius:50%;border:1.5px solid rgba(199,146,234,.85);animation:rip 2.2s ease-out infinite;pointer-events:none}
+@keyframes rip{0%{transform:scale(.75);opacity:.95}100%{transform:scale(2.4);opacity:0}}
+.routeflow{animation:dashflow 1.15s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-16}}
+@keyframes cardin{from{opacity:.25;transform:translateY(9px)}to{opacity:1;transform:none}}
+#card.flash{animation:cardin .3s ease}
+.bar{transition:left .12s linear,width .12s linear}
 .mk.sel{transform:scale(1.35);z-index:9999}
 .mk.sel:after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--accent);box-shadow:0 0 14px 2px rgba(255,209,102,.55);animation:pl 1.8s ease-out infinite;pointer-events:none}
 @keyframes pl{0%{transform:scale(.75);opacity:.95}100%{transform:scale(1.9);opacity:0}}
@@ -167,6 +180,20 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #layout button:hover{color:var(--txt)}
 #layout button.on{background:#22303f;color:#fff}
 #mapMode{color:var(--accent)!important}
+#now{display:none;align-self:center;width:min(600px,100%);background:rgba(22,29,39,.95);border:1px solid var(--line);border-radius:12px;padding:8px 10px 9px;backdrop-filter:blur(6px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#now.on{display:block}
+#now .nt{display:flex;align-items:baseline;gap:8px;font-size:10.5px;color:var(--txt3);letter-spacing:.5px;margin-bottom:5px}
+#now .nt b{color:var(--txt2);font-size:11px;letter-spacing:1px}
+#now .nt span{font-variant-numeric:tabular-nums}
+@keyframes rowin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+#now .nr{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:8px;cursor:pointer;font-size:12px;line-height:1.5;animation:rowin .3s ease}
+#now .nr:hover{background:var(--panel2)}
+#now .nr.on{background:#1d2c3d}
+#now .nr .lb{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;color:#08111a}
+#now .nr .nm{flex:0 0 auto;font-weight:700;color:#fff;font-size:12px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#now .nr .ac{flex:1 1 auto;min-width:0;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#now .nr .more{flex:0 0 auto;font-size:10px;color:var(--txt3)}
+body.mode-text.map-pop #now{display:none!important}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(22,29,39,.96);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:12px;color:var(--txt2);z-index:860;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 
@@ -189,6 +216,7 @@ body.mode-text #bar input[type=range]{width:118px}
 body.mode-text #cnt{min-width:0;font-size:11px}
 body.mode-text #side{z-index:1}
 body.mode-text #tlAxis .lb:not(.big){display:none}
+body.mode-text #tlAxis .lb.e0{display:none}
 body.mode-text.map-pop #main{position:fixed;right:16px;bottom:92px;width:min(560px,46vw);height:min(420px,52vh);min-width:0;border:1px solid #33445a;border-radius:16px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.7);z-index:925;background:#0b0f14}
 body.mode-text.map-pop #tl,body.mode-text.map-pop #legend,body.mode-text.map-pop #base,body.mode-text.map-pop #card{display:none}
 body.mode-text.map-pop #dock{padding:8px 10px 9px;background:rgba(13,17,23,.92)}
@@ -275,6 +303,10 @@ body.mode-text.map-off #main{display:none}
       <button id="mapMode" style="display:none">地图：半屏</button>
     </div>
     <div id="dock">
+      <div id="now">
+        <div class="nt"><b>此刻双线</b><span id="nowT">—</span></div>
+        <div id="nowRows"></div>
+      </div>
       <div id="tl">
         <div id="tlAxis"></div>
         <div id="tlBars"></div>

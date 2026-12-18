@@ -7,6 +7,8 @@
   const TYPE = {}; TYPES.forEach(t=>TYPE[t.k]=t);
   const KIND = {exact:{n:"精确时刻",c:"#5fd68b",hint:"时间明确到分钟"}, day:{n:"仅到日",c:"#ffd166",hint:"原文只给日期或半天，时刻为推定"}, rough:{n:"年代推定",c:"#b39ddb",hint:"只给年份或年份区间，起止为推定"}};
   const KORDER = ["all","exact","day","rough"];
+  const LBL = {A:"2019", B:"2040", X:"通联", N:"前史"};
+  const ORD = {A:0, X:1, B:2, N:3};
 
   // ---------- 数据准备 ----------
   const ALL = EVENTS.slice().sort((a,b)=>a.s-b.s);
@@ -153,7 +155,7 @@
   function buildAxis(){
     tlAxis.innerHTML='<div class="base"></div>';
     const ticks=[
-      {T:new Date(1887,0,1).getTime(), lb:"1887", big:true},
+      {T:new Date(1887,0,1).getTime(), lb:"1887", big:true, e0:true},
       {T:new Date(1998,6,11).getTime(), lb:"1998", big:false},
       {T:new Date(2019,8,1).getTime(), lb:"2019-09", big:true},
       {T:new Date(2019,9,1).getTime(), lb:"10-01", big:false},
@@ -166,7 +168,7 @@
     ticks.forEach(t=>{
       const x=xOf(t.T)*100;
       const tk=document.createElement("div"); tk.className="tk"; tk.style.left=x+"%"; tlAxis.appendChild(tk);
-      const lb=document.createElement("div"); lb.className="lb"+(t.big?" big":""); lb.style.left=x+"%"; lb.textContent=t.lb;
+      const lb=document.createElement("div"); lb.className="lb"+(t.big?" big":"")+(t.e0?" e0":""); lb.style.left=x+"%"; lb.textContent=t.lb;
       if(x<3) lb.style.transform="translateX(0)";
       if(x>97) lb.style.transform="translateX(-100%)";
       tlAxis.appendChild(lb);
@@ -201,6 +203,28 @@
     // 标签位置限制在可视范围内
     const W=tlBars.clientWidth||600, lw=tlLabel.offsetWidth||170;
     tlLabel.style.left=Math.max(0,Math.min(W-lw,x*W-lw/2))+"px";
+    renderNow();
+  }
+
+  // “此刻双线”面板：同一时刻，2019 线 / 2040 线 / 跨时空各自在发生什么
+  function renderNow(){
+    const box=$("#now"), rows=$("#nowRows");
+    const act=state.active.slice().sort((a,b)=>(ORD[a.l]-ORD[b.l])||(a.t0-b.t0)||(a.s-b.s));
+    const key=act.map(e=>e.s).join(",")+"|"+state.sel;
+    if(key===state._nowKey) return;
+    state._nowKey=key;
+    if(!act.length){ box.classList.remove("on"); rows.innerHTML=""; return; }
+    box.classList.add("on");
+    $("#nowT").textContent=fmtT(state.T)+" ／ "+fmtT(state.T,21);
+    rows.innerHTML=act.map(e=>{
+      const c=(e.ch&&e.ch[0])||["","",""];
+      const more=(e.ch&&e.ch.length>1)?'<span class="more">+'+(e.ch.length-1)+'</span>':'';
+      return '<div class="nr'+(e.s===state.sel?' on':'')+'" data-s="'+e.s+'" title="'+esc(e.t)+'">'+
+        '<span class="lb" style="background:var(--'+e.l+')">'+LBL[e.l]+'</span>'+
+        '<span class="nm">'+esc(c[0]||e.t)+'</span>'+
+        '<span class="ac">'+esc(c[2]||e.d)+'</span>'+more+'</div>';
+    }).join("");
+    rows.querySelectorAll(".nr").forEach(r=>r.onclick=()=>selectEvent(+r.dataset.s,{fly:true,setT:false}));
   }
 
   function syncDots(fly){
@@ -216,10 +240,10 @@
         const g=wgs2gcj(e._lat,e._lng);
         const ty=TYPE[e.k];
         const m=L.marker(g,{
-          icon:L.divIcon({className:"",html:'<div class="mk'+(e.s===state.sel?' sel':'')+'" style="width:30px;height:30px">'+shapeSVG(ty.shape,ty.c,30)+'</div>',iconSize:[30,30],iconAnchor:[15,15]}),
+          icon:L.divIcon({className:"",html:'<div class="mk l'+e.l+(e.s===state.sel?' sel':'')+'" style="width:30px;height:30px"><span class="ln"></span>'+shapeSVG(ty.shape,ty.c,30)+'</div>',iconSize:[30,30],iconAnchor:[15,15]}),
           keyboard:false, riseOnHover:true, zIndexOffset:e.s===state.sel?1000:0
         });
-        m.bindTooltip('<b>'+esc(shortDate(e))+'</b><br>'+esc(e.t),{direction:"top",offset:[0,-14],opacity:1});
+        m.bindTooltip('<b>'+esc(shortDate(e))+'</b> · '+LINE_SHORT[e.l]+'<br>'+esc(e.t),{direction:"top",offset:[0,-14],opacity:1});
         m.on("click",()=>{ selectEvent(e.s,{fly:false,setT:false}); });
         m.addTo(dotLayer); markers[e.s]=m;
       });
@@ -236,7 +260,7 @@
     if(sel && act.find(x=>x.s===sel.s)){
       ROUTES.filter(r=>r.s===sel.s).forEach(r=>{
         const pts=r.pts.map(p=>wgs2gcj(p[0],p[1]));
-        L.polyline(pts,{color:r.color,weight:4,opacity:.9,dashArray:"8 8",lineJoin:"round"}).addTo(routeLayer);
+        L.polyline(pts,{color:r.color,weight:4,opacity:.9,dashArray:"8 8",lineJoin:"round",className:"routeflow"}).addTo(routeLayer);
         pts.forEach(p=>L.circleMarker(p,{radius:3,color:"#0b0f14",weight:1,fillColor:r.color,fillOpacity:1}).addTo(routeLayer));
       });
     }
@@ -342,6 +366,7 @@
       '<div class="sec">在场角色 / 所在场所 / 行动（'+(e.ch||[]).length+'）</div>'+rows+
       '<div class="pnote">坐标按小说中的真实地名定位（WGS-84），非原文给定经纬度；同一地点的多起事件在地图上做了 ≤200 m 散开。</div>'+
       (e.anchor!==null?'<div class="golink" id="goread">在原文中定位这一节 →</div>':'');
+    cardEl.classList.remove("flash"); void cardEl.offsetWidth; cardEl.classList.add("flash");
     const gr=$("#goread");
     if(gr) gr.onclick=()=>{ switchTab("read"); setTimeout(()=>scrollReaderTo(e.anchor),60); };
   }
