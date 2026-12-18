@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>《我们生活在南京》时间轴地图 · 原文联动</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#131a23; --panel:#161d27; --panel2:#1c2532; --line:#26313f;
+  --txt:#e6edf3; --txt2:#9fb0c3; --txt3:#6b7c90; --accent:#ffd166;
+  --A:#4da3ff; --B:#ff9f43; --X:#c792ea; --N:#5fd68b;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;overflow:hidden}
+#app{display:flex;height:100vh;width:100vw}
+
+/* ---------- sidebar ---------- */
+#side{width:388px;flex:0 0 388px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:900}
+#head{padding:14px 16px 8px}
+#head h1{margin:0;font-size:16.5px;letter-spacing:.4px;font-weight:700}
+#head h1 span{color:var(--accent)}
+#head p{margin:5px 0 0;font-size:11.5px;color:var(--txt3);line-height:1.5}
+#stats{margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;font-size:10.5px;color:var(--txt2)}
+#stats i{font-style:normal;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:1px 7px}
+#tabs{display:flex;gap:0;padding:0 12px;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--txt3);font-size:13px;padding:8px 0 7px;cursor:pointer;font-family:inherit;font-weight:600}
+#tabs button.on{color:#fff;border-bottom-color:var(--accent)}
+#tabs button:hover{color:var(--txt)}
+.pane{flex:1 1 auto;display:none;flex-direction:column;min-height:0}
+.pane.on{display:flex}
+#searchwrap{padding:9px 12px 4px}
+#search{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:7px 10px;font-size:12.5px;outline:none;font-family:inherit}
+#search:focus{border-color:var(--A)}
+#chips{display:flex;gap:5px;padding:4px 12px 8px;flex-wrap:wrap}
+.chip{font-size:11.5px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:var(--bg2);color:var(--txt2);cursor:pointer;user-select:none;display:flex;align-items:center;gap:5px}
+.chip:hover{border-color:#3b4a5c;color:var(--txt)}
+.chip.on{background:#22303f;color:var(--txt);border-color:#3d5570}
+.chip .d{width:7px;height:7px;border-radius:50%}
+#list{flex:1 1 auto;overflow-y:auto;padding:2px 8px 70px 8px;min-height:0}
+#list::-webkit-scrollbar,.rp::-webkit-scrollbar,#reader::-webkit-scrollbar,#card::-webkit-scrollbar{width:8px}
+#list::-webkit-scrollbar-thumb,#reader::-webkit-scrollbar-thumb,#card::-webkit-scrollbar-thumb{background:#2a3644;border-radius:8px}
+.grp{font-size:10.5px;color:var(--txt3);padding:11px 8px 3px;letter-spacing:.5px;position:sticky;top:0;background:linear-gradient(var(--panel) 70%,transparent);z-index:2}
+.ev{display:flex;gap:7px;padding:6px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent;align-items:flex-start}
+.ev:hover{background:var(--panel2)}
+.ev.sel{background:#1d2c3d;border-color:#33506e}
+.ev.act{background:rgba(255,209,102,.09)}
+.ev.sel.act{background:#1d2c3d}
+.ev .ico{flex:0 0 16px;width:16px;height:16px;margin-top:2px;display:flex;align-items:center;justify-content:center}
+.ev .txt{min-width:0}
+.ev .d1{font-size:10.5px;color:var(--txt3);font-variant-numeric:tabular-nums}
+.ev .t1{font-size:12.5px;color:var(--txt);line-height:1.45}
+.ev.sel .t1{color:#fff}
+
+/* ---------- reader ---------- */
+#rhead{padding:8px 12px 6px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--txt3)}
+#rhead .now{color:var(--accent);font-size:12px;font-weight:600;margin-top:2px;line-height:1.4}
+#rbar{height:3px;background:var(--bg2);border-radius:2px;margin-top:6px;overflow:hidden}
+#rbar i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px}
+#reader{flex:1 1 auto;overflow-y:auto;padding:6px 16px 90px;min-height:0;scroll-behavior:auto}
+.rp{margin:0 0 13px;font-size:13.5px;line-height:1.95;color:#c3cfdc;text-indent:2em;transition:background .2s,color .2s;border-left:2px solid transparent;padding-left:6px}
+.rp.cur{color:#fff;background:rgba(255,209,102,.09);border-left-color:var(--accent)}
+.rh{margin:22px 0 10px;font-size:14px;color:var(--accent);font-weight:700;border-bottom:1px dashed var(--line);padding-bottom:6px;letter-spacing:.5px}
+.rh.vol{color:var(--txt2);font-size:12px;letter-spacing:2px}
+
+/* ---------- map ---------- */
+#main{flex:1 1 auto;position:relative;min-width:0}
+#map{position:absolute;inset:0;background:#0b0f14}
+.leaflet-container{background:#0b0f14;font:inherit}
+.leaflet-control-attribution{background:rgba(13,17,23,.7)!important;color:#7d8ea1!important;font-size:10px!important}
+.leaflet-control-attribution a{color:#9fb0c3!important}
+.leaflet-bar a{background:var(--panel)!important;color:var(--txt)!important;border-bottom-color:var(--line)!important}
+.leaflet-bar a:hover{background:var(--panel2)!important}
+.leaflet-tooltip{background:var(--panel)!important;border:1px solid var(--line)!important;color:var(--txt)!important;box-shadow:0 6px 20px rgba(0,0,0,.5)!important;font-size:12px!important;max-width:280px;white-space:normal!important}
+.leaflet-tooltip-top:before{border-top-color:var(--line)!important}
+
+.mk{display:flex;align-items:center;justify-content:center;transition:transform .18s;cursor:pointer;position:relative}
+.mk:hover{transform:scale(1.2)}
+.mk.sel{transform:scale(1.35);z-index:9999}
+.mk.sel:after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--accent);box-shadow:0 0 14px 2px rgba(255,209,102,.55);animation:pl 1.8s ease-out infinite;pointer-events:none}
+@keyframes pl{0%{transform:scale(.75);opacity:.95}100%{transform:scale(1.9);opacity:0}}
+
+/* ---------- detail card ---------- */
+#card{position:absolute;top:12px;right:12px;width:384px;max-height:calc(100% - 210px);overflow-y:auto;background:rgba(22,29,39,.97);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:14px 15px 12px;z-index:800;backdrop-filter:blur(6px)}
+#card .top{display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:700;color:#08111a}
+.badge.A{background:var(--A)} .badge.B{background:var(--B)} .badge.X{background:var(--X)} .badge.N{background:var(--N)}
+.tchip{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--txt2);display:flex;align-items:center;gap:5px}
+#card .idx{font-size:11px;color:var(--txt3);margin-left:auto;font-variant-numeric:tabular-nums}
+#card h2{margin:2px 0 8px;font-size:17px;line-height:1.4}
+.times{display:flex;flex-direction:column;gap:3px;margin-bottom:9px}
+.trow{display:flex;gap:8px;font-size:12px;color:var(--txt2);align-items:baseline}
+.trow b{flex:0 0 58px;font-weight:600;font-size:10.5px;color:var(--txt3);letter-spacing:.5px}
+.trow .span{color:var(--txt3)}
+.place{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:9px}
+.place .p1{font-size:12.5px;font-weight:600}
+.place .p2{font-size:11px;color:var(--txt3);margin-top:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.place a{color:var(--A);text-decoration:none;border-bottom:1px dotted rgba(77,163,255,.5)}
+.place a:hover{color:#8cc4ff}
+.desc{font-size:13px;color:#cfdae6;margin:0 0 9px;line-height:1.75}
+.cause{border-left:3px solid var(--accent);background:rgba(255,209,102,.07);padding:7px 10px;border-radius:0 8px 8px 0;font-size:12px;color:#f0dfb4;margin-bottom:10px}
+.sec{font-size:10.5px;color:var(--txt3);letter-spacing:1px;margin:10px 0 5px}
+.ch{border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:6px;background:rgba(19,26,35,.7)}
+.ch .n{font-size:12.5px;font-weight:700;color:#fff}
+.ch .w{font-size:11px;color:var(--txt3);margin:1px 0 3px}
+.ch .a{font-size:12px;color:#cfdae6;line-height:1.65}
+.golink{display:inline-flex;align-items:center;gap:5px;margin-top:4px;font-size:11.5px;color:var(--accent);border:1px solid rgba(255,209,102,.35);background:rgba(255,209,102,.08);border-radius:8px;padding:5px 10px;cursor:pointer}
+.golink:hover{background:rgba(255,209,102,.16)}
+
+/* ---------- dock: timeline + bar ---------- */
+#dock{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;z-index:820;pointer-events:none;background:linear-gradient(180deg,rgba(13,17,23,0) 0%,rgba(13,17,23,.86) 42%,rgba(13,17,23,.96) 100%)}
+#dock>*{pointer-events:auto}
+#tl{position:relative;height:70px;margin:0 4px;user-select:none}
+#tlAxis{position:absolute;left:0;right:0;top:34px;height:26px}
+#tlAxis .base{position:absolute;left:0;right:0;top:0;height:1px;background:#33404f}
+#tlAxis .seg{position:absolute;top:0;height:1px;background:#4a5b6e}
+#tlAxis .tk{position:absolute;top:-4px;width:1px;height:9px;background:#4a5b6e}
+#tlAxis .lb{position:absolute;top:11px;transform:translateX(-50%);font-size:10px;color:var(--txt3);white-space:nowrap;font-variant-numeric:tabular-nums}
+#tlAxis .lb.big{color:var(--txt2);font-weight:600}
+#tlBars{position:absolute;left:0;right:0;top:14px;height:16px}
+.bar{position:absolute;top:3px;height:10px;border-radius:6px;opacity:.9}
+.bardot{position:absolute;top:0;width:16px;height:16px;margin-left:-8px;display:flex;align-items:center;justify-content:center}
+#tlHead{position:absolute;top:6px;bottom:14px;width:1px;background:var(--accent);box-shadow:0 0 8px rgba(255,209,102,.8);pointer-events:none}
+#tlHead:before{content:"";position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+#tlLabel{position:absolute;bottom:100%;margin-bottom:6px;left:0;white-space:nowrap;font-size:11px;color:#101418;background:var(--accent);padding:2px 8px;border-radius:6px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+#bar{display:flex;align-items:center;gap:9px;background:rgba(22,29,39,.96);border:1px solid var(--line);border-radius:99px;padding:6px 11px;box-shadow:0 10px 30px rgba(0,0,0,.55);align-self:center;max-width:100%}
+#bar button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:99px;width:32px;height:32px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#bar button:hover{background:#26374a;border-color:#3d5570}
+#bar #play{width:auto;padding:0 13px;font-size:12.5px;font-weight:600;gap:6px}
+#bar #play.on{background:#2c3f57;border-color:#4c6c90}
+#bar input[type=range]{width:210px;accent-color:var(--accent)}
+#cnt{font-size:11.5px;color:var(--txt2);font-variant-numeric:tabular-nums;min-width:70px;text-align:center}
+#hint{font-size:10.5px;color:var(--txt3)}
+
+/* ---------- legend & basemap ---------- */
+#legend{position:absolute;left:12px;top:106px;background:rgba(22,29,39,.94);border:1px solid var(--line);border-radius:12px;padding:9px 10px 8px;font-size:11.5px;color:var(--txt2);z-index:810;width:214px}
+#legend .lt{font-size:10px;color:var(--txt3);letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+#legend .lt span{cursor:pointer;color:var(--A);letter-spacing:0}
+#legend .li{display:flex;align-items:center;gap:7px;padding:2.5px 4px;border-radius:6px;cursor:pointer;user-select:none}
+#legend .li:hover{background:var(--panel2)}
+#legend .li.off{opacity:.32}
+#legend .li .sw{width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex:0 0 18px}
+#legend .li .nm{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#legend .li .ct{font-size:10px;color:var(--txt3);font-variant-numeric:tabular-nums}
+#legend .lines{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;padding-top:7px;border-top:1px solid var(--line);font-size:10px;color:var(--txt3)}
+#legend .lines i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+#base{position:absolute;left:12px;top:12px;background:rgba(22,29,39,.92);border:1px solid var(--line);border-radius:10px;padding:5px;z-index:810;display:flex;gap:3px;flex-direction:column}
+#base button{background:transparent;border:1px solid transparent;color:var(--txt2);font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;text-align:left;font-family:inherit}
+#base button.on{background:#22303f;color:#fff;border-color:#3d5570}
+#menubtn{display:none}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(22,29,39,.96);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:12px;color:var(--txt2);z-index:860;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+
+@media (max-width:1040px){
+  #side{position:absolute;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;width:340px;flex-basis:340px;box-shadow:10px 0 40px rgba(0,0,0,.6)}
+  #side.open{transform:none}
+  #menubtn{display:flex;position:absolute;left:12px;top:12px;z-index:950;background:rgba(22,29,39,.95);border:1px solid var(--line);color:var(--txt);border-radius:10px;width:38px;height:38px;align-items:center;justify-content:center;font-size:15px;cursor:pointer}
+  #card{left:10px;right:10px;top:auto;bottom:150px;width:auto;max-height:34%}
+  #legend{display:none}
+  #base{left:auto;right:12px;top:12px}
+  #bar input[type=range]{width:110px}
+  #hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div id="head">
+      <h1>《我们生活在南京》<span>时间轴地图</span></h1>
+      <p>同一时刻只点亮“正在发生”的事件；右侧可读原文，读到哪里，地图与时间轴就跟到哪里。</p>
+      <div id="stats"></div>
+    </div>
+    <div id="tabs">
+      <button data-t="list" class="on">事件时间轴</button>
+      <button data-t="read">原文阅读</button>
+    </div>
+    <div id="paneList" class="pane on">
+      <div id="searchwrap"><input id="search" placeholder="搜索人物、地点、事件（如 半夏 / 月牙湖 / 核弹）"></div>
+      <div id="chips"></div>
+      <div id="list"></div>
+    </div>
+    <div id="paneRead" class="pane">
+      <div id="rhead">
+        <div>全文 41.4 万字 · 滚动即定位，读到哪里地图跟到哪里</div>
+        <div class="now" id="rnow">—</div>
+        <div id="rbar"><i></i></div>
+      </div>
+      <div id="reader"></div>
+    </div>
+  </aside>
+  <main id="main">
+    <div id="map"></div>
+    <button id="menubtn">☰</button>
+    <div id="base">
+      <button data-b="road" class="on">街道底图</button>
+      <button data-b="img">卫星影像</button>
+      <button data-b="dark">深色简洁</button>
+    </div>
+    <div id="legend">
+      <div class="lt"><b style="letter-spacing:1px;color:var(--txt2)">事件类型</b><span id="lgAll">全选</span></div>
+      <div id="lgItems"></div>
+      <div class="lines">
+        <span><i style="background:var(--A)"></i>2019 线</span>
+        <span><i style="background:var(--B)"></i>2040 线</span>
+        <span><i style="background:var(--X)"></i>跨时空</span>
+      </div>
+    </div>
+    <div id="card"></div>
+    <div id="toast"></div>
+    <div id="dock">
+      <div id="tl">
+        <div id="tlAxis"></div>
+        <div id="tlBars"></div>
+        <div id="tlHead"><div id="tlLabel"></div></div>
+      </div>
+      <div id="bar">
+        <button id="prev" title="上一个事件（←）">◀</button>
+        <button id="play" title="自动播放（空格）">▶ 播放</button>
+        <button id="next" title="下一个事件（→）">▶</button>
+        <input id="range" type="range" min="0" max="10000" value="0">
+        <span id="cnt">—</span>
+        <span id="hint">拖动时间轴查看任意时刻</span>
+      </div>
+    </div>
+  </main>
+</div>
