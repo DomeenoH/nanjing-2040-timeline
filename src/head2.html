@@ -94,6 +94,22 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 .mk.lX:before{content:"";position:absolute;inset:1px;border-radius:50%;border:1.5px solid rgba(199,146,234,.85);animation:rip 2.2s ease-out infinite;pointer-events:none}
 @keyframes rip{0%{transform:scale(.75);opacity:.95}100%{transform:scale(2.4);opacity:0}}
 .routeflow{animation:dashflow 1.15s linear infinite}
+.predline{animation:predflow 1.4s linear infinite}
+@keyframes predflow{to{stroke-dashoffset:-18}}
+/* 人物层 / 动线标签 / 预测圈 */
+.ac{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;filter:drop-shadow(0 2px 5px rgba(0,0,0,.75))}
+.ac .ae{font-size:17px;line-height:1}
+.ac .an{display:none;font-size:9px;line-height:1.5;color:#e6edf3;background:rgba(13,17,23,.82);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:0 4px;margin-top:1px}
+.ac.named .an{display:block}
+.ac.walk .ae{font-size:21px;animation:bob .7s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-2px)}}
+.ghost{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.ghost .gd{width:11px;height:11px;border-radius:50%;border:2px dashed #7aa2ff;background:rgba(122,162,255,.25);box-shadow:0 0 8px rgba(122,162,255,.6)}
+.ghost .gt{font-size:9px;color:#9db8ff;margin-top:1px;white-space:nowrap;text-shadow:0 1px 3px #000}
+.rlab{position:absolute;transform:translate(-50%,-50%);font-size:9.5px;line-height:1.4;width:max-content;max-width:220px;white-space:normal;text-align:center;padding:2px 6px;border-radius:6px;background:rgba(13,17,23,.82);border:1px solid rgba(255,255,255,.14);color:#cfdae6;pointer-events:none}
+.rlab.pred{color:#b9ccff;border-color:rgba(122,162,255,.55);border-style:dashed}
+.rlab.actual{color:#ffe2bd;border-color:rgba(255,159,67,.45)}
+.zlab{position:absolute;transform:translate(-50%,-50%);font-size:9.5px;width:max-content;color:#ffb3b3;white-space:nowrap;background:rgba(13,17,23,.8);border:1px solid rgba(255,107,107,.45);border-radius:6px;padding:1px 6px;pointer-events:none}
 @keyframes dashflow{to{stroke-dashoffset:-16}}
 @keyframes cardin{from{opacity:.25;transform:translateY(9px)}to{opacity:1;transform:none}}
 #card.flash{animation:cardin .3s ease}
@@ -124,6 +140,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 .sec{font-size:10.5px;color:var(--txt3);letter-spacing:1px;margin:10px 0 5px}
 .ch{border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:6px;background:rgba(19,26,35,.7)}
 .ch .n{font-size:12.5px;font-weight:700;color:#fff}
+.ch .n .ce{margin-right:5px;font-size:13px}
 .ch .w{font-size:11px;color:var(--txt3);margin:1px 0 3px}
 .ch .a{font-size:12px;color:#cfdae6;line-height:1.65}
 .kbadge{font-size:10.5px;padding:1px 7px;border-radius:99px;border:1px solid;display:inline-flex;align-items:center;gap:4px;background:rgba(13,17,23,.4)}
@@ -163,6 +180,8 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #legend{position:absolute;left:12px;top:106px;background:rgba(22,29,39,.94);border:1px solid var(--line);border-radius:12px;padding:9px 10px 8px;font-size:11.5px;color:var(--txt2);z-index:810;width:214px}
 #legend .lt{font-size:10px;color:var(--txt3);letter-spacing:1px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
 #legend .lt span{cursor:pointer;color:var(--A);letter-spacing:0}
+#legend .lt .lgtog{margin-right:8px}
+#legend .lt .lgtog.off{color:var(--txt3);text-decoration:line-through}
 #legend .li{display:flex;align-items:center;gap:7px;padding:2.5px 4px;border-radius:6px;cursor:pointer;user-select:none}
 #legend .li:hover{background:var(--panel2)}
 #legend .li.off{opacity:.32}
@@ -190,6 +209,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #now .nr:hover{background:var(--panel2)}
 #now .nr.on{background:#1d2c3d}
 #now .nr .lb{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;color:#08111a}
+#now .nr .ce{font-size:13px;line-height:1;flex:0 0 auto}
 #now .nr .nm{flex:0 0 auto;font-weight:700;color:#fff;font-size:12px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #now .nr .ac{flex:1 1 auto;min-width:0;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #now .nr .more{flex:0 0 auto;font-size:10px;color:var(--txt3)}
@@ -325,7 +345,7 @@ body.mode-text.map-off #main{display:none}
       <button data-b="dark">深色简洁</button>
     </div>
     <div id="legend">
-      <div class="lt"><b style="letter-spacing:1px;color:var(--txt2)">事件类型</b><span id="lgAll">全选</span></div>
+      <div class="lt"><b style="letter-spacing:1px;color:var(--txt2)">事件类型</b><span id="lgActors" class="lgtog">人物</span><span id="lgAll">全选</span></div>
       <div id="lgItems"></div>
       <div class="lines">
         <span><i style="background:var(--A)"></i>2019 线</span>
