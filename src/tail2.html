@@ -5,6 +5,8 @@
   const LINE_SHORT = {A:"2019 线", B:"2040 线", X:"跨时空", N:"背景"};
   const CHIPS = [{k:"all",label:"全部"},{k:"A",label:"2019 线"},{k:"B",label:"2040 线"},{k:"X",label:"跨时空"},{k:"N",label:"背景"}];
   const TYPE = {}; TYPES.forEach(t=>TYPE[t.k]=t);
+  const KIND = {exact:{n:"精确时刻",c:"#5fd68b",hint:"时间明确到分钟"}, day:{n:"仅到日",c:"#ffd166",hint:"原文只给日期或半天，时刻为推定"}, rough:{n:"年代推定",c:"#b39ddb",hint:"只给年份或年份区间，起止为推定"}};
+  const KORDER = ["all","exact","day","rough"];
 
   // ---------- 数据准备 ----------
   const ALL = EVENTS.slice().sort((a,b)=>a.s-b.s);
@@ -19,6 +21,8 @@
     e.k = TYPE_OF[e.s] || "daily";
     const an = READER.a[String(e.s)];
     e.anchor = (an===undefined) ? null : an;
+    const mt = (typeof META!=="undefined" && META[String(e.s)]) || {};
+    e.src = mt.src || ""; e.kd = mt.kd || "exact";
     e._k = [e.t,e.p,e.d,e.c,(e.ch||[]).map(c=>c.join(" ")).join(" ")].join(" ").toLowerCase();
   });
   // 同坐标微小散开（≤200m），详情仍显示真实坐标
@@ -116,7 +120,7 @@
 
   // ---------- 状态 ----------
   const state = {
-    T: ALL[0].t0, sel: ALL[0].s, view: ALL.slice(), chip:"all", q:"", types:new Set(TYPES.map(t=>t.k)),
+    T: ALL[0].t0, sel: ALL[0].s, view: ALL.slice(), chip:"all", kd:"all", q:"", types:new Set(TYPES.map(t=>t.k)),
     playing:false, tab:"list", active:[]
   };
   const $ = s=>document.querySelector(s);
@@ -243,6 +247,7 @@
     const q=state.q.trim().toLowerCase();
     return ALL.filter(e=>{
       if(state.chip!=="all" && e.l!==state.chip) return false;
+      if(state.kd!=="all" && e.kd!==state.kd) return false;
       if(!state.types.has(e.k)) return false;
       if(q && e._k.indexOf(q)<0) return false;
       return true;
@@ -255,6 +260,19 @@
       d.className="chip"+(state.chip===c.k?" on":"");
       d.innerHTML=(c.k==="all"?"":'<span class="d" style="background:var(--'+c.k+')"></span>')+c.label;
       d.onclick=()=>{ state.chip=c.k; renderChips(); refresh(); };
+      box.appendChild(d);
+    });
+  }
+  function renderKinds(){
+    const box=$("#kchips"); box.innerHTML="";
+    const lb=document.createElement("span"); lb.className="kl"; lb.textContent="精度"; box.appendChild(lb);
+    KORDER.forEach(k=>{
+      const d=document.createElement("div");
+      d.className="kchip"+(state.kd===k?" on":"");
+      const n=(k==="all")?ALL.length:ALL.filter(e=>e.kd===k).length;
+      d.innerHTML=(k==="all"?"":'<i style="background:'+KIND[k].c+'"></i>')+(k==="all"?"全部":KIND[k].n)+' '+n;
+      if(k!=="all") d.title=KIND[k].hint;
+      d.onclick=()=>{ state.kd=k; renderKinds(); refresh(); };
       box.appendChild(d);
     });
   }
@@ -280,7 +298,7 @@
       const row=document.createElement("div");
       row.className="ev"+(e.s===state.sel?" sel":"")+(state.active.find(x=>x.s===e.s)?" act":"");
       row.dataset.s=e.s;
-      row.innerHTML='<span class="ico">'+shapeSVG(ty.shape,ty.c,14,true)+'</span><div class="txt"><div class="d1">'+esc(shortDate(e))+' · '+LINE_SHORT[e.l]+' · '+ty.n+'</div><div class="t1">'+esc(e.t)+'</div></div>';
+      row.innerHTML='<span class="ico">'+shapeSVG(ty.shape,ty.c,14,true)+'</span><div class="txt"><div class="d1">'+esc(shortDate(e))+' · '+LINE_SHORT[e.l]+' · '+ty.n+(e.kd!=="exact"?' · <span style="color:'+KIND[e.kd].c+'">'+KIND[e.kd].n+'</span>':'')+'</div><div class="t1">'+esc(e.t)+'</div></div>';
       row.onclick=()=>{ selectEvent(e.s,{fly:true,setT:true}); };
       listEl.appendChild(row);
     });
@@ -301,13 +319,15 @@
     const osm="https://www.openstreetmap.org/?mlat="+e.lat+"&mlon="+e.lng+"#map=17/"+e.lat+"/"+e.lng;
     const idx=state.view.findIndex(x=>x.s===e.s);
     cardEl.innerHTML=
-      '<div class="top"><span class="badge '+e.l+'">'+LINE_NAME[e.l]+'</span><span class="tchip">'+shapeSVG(ty.shape,ty.c,13,true)+ty.n+'</span><span class="idx">'+(idx>=0?("第 "+(idx+1)+" / "+state.view.length+" 个节点"):"")+'</span></div>'+
+      '<div class="top"><span class="badge '+e.l+'">'+LINE_NAME[e.l]+'</span><span class="tchip">'+shapeSVG(ty.shape,ty.c,13,true)+ty.n+'</span><span class="kbadge" style="color:'+KIND[e.kd].c+';border-color:'+KIND[e.kd].c+'55" title="'+KIND[e.kd].hint+'"><i style="background:'+KIND[e.kd].c+'"></i>'+KIND[e.kd].n+'</span><span class="idx">'+(idx>=0?("第 "+(idx+1)+" / "+state.view.length+" 个节点"):"")+'</span></div>'+
       '<h2>'+esc(e.t)+'</h2>'+
       '<div class="times">'+times.join("")+'</div>'+
+      (e.src?'<div class="src"><b>原文出处</b> · '+esc(e.src)+'</div>':'')+
       '<div class="place"><div class="p1">📍 '+esc(e.p)+'</div><div class="p2"><span>东经 '+e.lng.toFixed(4)+'°，北纬 '+e.lat.toFixed(4)+'°</span><a href="'+amap+'" target="_blank" rel="noopener">高德地图打开</a><a href="'+osm+'" target="_blank" rel="noopener">OSM 打开</a></div></div>'+
       '<p class="desc">'+esc(e.d)+'</p>'+
       (e.c?'<div class="cause"><b>因果 · </b>'+esc(e.c)+'</div>':'')+
       '<div class="sec">在场角色 / 所在场所 / 行动（'+(e.ch||[]).length+'）</div>'+rows+
+      '<div class="pnote">坐标按小说中的真实地名定位（WGS-84），非原文给定经纬度；同一地点的多起事件在地图上做了 ≤200 m 散开。</div>'+
       (e.anchor!==null?'<div class="golink" id="goread">在原文中定位这一节 →</div>':'');
     const gr=$("#goread");
     if(gr) gr.onclick=()=>{ switchTab("read"); setTimeout(()=>scrollReaderTo(e.anchor),60); };
@@ -318,7 +338,7 @@
     const e=ALL.find(x=>x.s===s); if(!e) return;
     opt=opt||{};
     state.sel=s;
-    if(!state.view.find(x=>x.s===s)){ state.chip="all"; state.q=""; $("#search").value=""; state.types=new Set(TYPES.map(t=>t.k)); renderChips(); renderLegend(); state.view=filtered(); renderList(); }
+    if(!state.view.find(x=>x.s===s)){ state.chip="all"; state.kd="all"; state.q=""; $("#search").value=""; state.types=new Set(TYPES.map(t=>t.k)); renderChips(); renderKinds(); renderLegend(); state.view=filtered(); renderList(); }
     listEl.querySelectorAll(".ev").forEach(r=>r.classList.toggle("sel", +r.dataset.s===s));
     const row=listEl.querySelector('.ev[data-s="'+s+'"]');
     if(row && state.tab==="list") row.scrollIntoView({block:"nearest",behavior:"smooth"});
@@ -494,7 +514,7 @@
   // ---------- 初始化 ----------
   const counts={A:0,B:0,X:0,N:0}; ALL.forEach(e=>counts[e.l]++);
   $("#stats").innerHTML='<i>'+ALL.length+' 个事件节点</i><i>10 类事件</i><i>2019 线 '+counts.A+'</i><i>2040 线 '+counts.B+'</i><i>跨时空 '+counts.X+'</i>';
-  buildAxis(); renderChips(); renderLegend(); state.view=filtered(); renderList();
+  buildAxis(); renderChips(); renderKinds(); renderLegend(); state.view=filtered(); renderList();
   const first=ALL.find(e=>e.lat>31.9&&e.lat<32.2&&e.lng>118.6&&e.lng<119.0);
   state.sel=first?first.s:ALL[0].s;
   state.T=(first||ALL[0]).t0;
