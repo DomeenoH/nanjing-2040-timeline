@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>《我们生活在南京》时间轴地图 · 原文联动</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -13,9 +13,9 @@
   --A:#4da3ff; --B:#ff9f43; --X:#c792ea; --N:#5fd68b;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;overflow:hidden}
-#app{display:flex;height:100vh;width:100vw}
+html,body{height:100%;margin:0;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#app{display:flex;height:100vh;height:100dvh;width:100vw}
 
 /* ---------- sidebar ---------- */
 #side{width:388px;flex:0 0 388px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:900}
@@ -194,6 +194,11 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #now .nr .ac{flex:1 1 auto;min-width:0;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #now .nr .more{flex:0 0 auto;font-size:10px;color:var(--txt3)}
 body.mode-text.map-pop #now{display:none!important}
+#backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:895}
+.leaflet-bottom.leaflet-right{bottom:calc(var(--dockh,0px) + 6px);transition:bottom .2s}
+#cardToggle{display:none;background:var(--panel2);border:1px solid var(--line);color:var(--txt2);border-radius:8px;width:28px;height:28px;font-size:13px;cursor:pointer;align-items:center;justify-content:center;padding:0;margin-left:6px;font-family:inherit}
+#card.min .place,#card.min .desc,#card.min .cause,#card.min .sec,#card.min .ch,#card.min .src,#card.min .pnote,#card.min .golink{display:none}
+#card.min{max-height:none!important}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(22,29,39,.96);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:12px;color:var(--txt2);z-index:860;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 
@@ -239,19 +244,52 @@ body.mode-text.map-off #main{display:none}
 }
 
 @media (max-width:1040px){
-  #side{position:absolute;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;width:340px;flex-basis:340px;box-shadow:10px 0 40px rgba(0,0,0,.6)}
+  #side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;width:min(360px,86vw);flex-basis:auto;box-shadow:10px 0 40px rgba(0,0,0,.6);z-index:900}
   #side.open{transform:none}
-  #menubtn{display:flex;position:absolute;left:12px;top:12px;z-index:950;background:rgba(22,29,39,.95);border:1px solid var(--line);color:var(--txt);border-radius:10px;width:38px;height:38px;align-items:center;justify-content:center;font-size:15px;cursor:pointer}
-  #card{left:10px;right:10px;top:auto;bottom:150px;width:auto;max-height:34%}
+  #backdrop.on{display:block}
+  #menubtn{display:flex;position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;background:rgba(22,29,39,.95);border:1px solid var(--line);color:var(--txt);border-radius:11px;width:42px;height:42px;align-items:center;justify-content:center;font-size:17px;cursor:pointer}
+  #layout{top:calc(10px + env(safe-area-inset-top));padding:3px}
+  #layout button{padding:5px 10px;font-size:12px}
+  #base{left:auto;right:10px;top:calc(10px + env(safe-area-inset-top));padding:4px}
+  #base button{padding:4px 7px;font-size:10.5px}
+  #card{left:8px;right:8px;top:auto;bottom:calc(var(--dockh,150px) + 8px);width:auto;max-height:min(40%,calc(100% - var(--dockh,150px) - 18px));border-radius:14px;padding:12px 13px 10px}
+  #card h2{font-size:15.5px}
+  #cardToggle{display:inline-flex}
   #legend{display:none}
-  #base{left:auto;right:12px;top:12px}
-  #bar input[type=range]{width:110px}
+  body.mobile:not(.mode-text) #legend{display:block;position:static;width:auto;margin:0 12px 8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px}
+  #bar{align-self:stretch;gap:6px;padding:5px 8px}
+  #bar button{width:36px;height:36px;flex:0 0 auto}
+  #bar #play{padding:0 11px;font-size:12px;white-space:nowrap}
+  .leaflet-control-zoom{display:none}
+  #tlAxis .lb:not(.big){display:none}
+  #tlAxis .lb.e0,#tlAxis .lb.e1{display:none}
+  #bar input[type=range]{flex:1 1 auto;width:auto;min-width:50px}
+  #cnt{min-width:0;font-size:11px}
   #hint{display:none}
+  #dock{padding:12px 8px calc(8px + env(safe-area-inset-bottom))}
+  #tl{height:58px;margin:0 2px}
+  #tlBars{top:8px}
+  #tlAxis{top:28px}
+  #now{width:100%;padding:7px 9px 8px;border-radius:11px}
+  #now .nr{padding:5px 4px;font-size:12.5px}
+  #now .nr:nth-child(n+4){display:none}
+  #search{padding:9px 11px;font-size:16px}
+  .chip{padding:5px 11px;font-size:12px}
+  .kchip{padding:4px 9px;font-size:11.5px}
+  .ev{padding:8px}
+  .ev .t1{font-size:13px}
+  #tabs button{padding:10px 0 9px}
+  #reader{padding:6px 14px 120px}
+  .rp{font-size:15px;line-height:2.05}
+  body.mode-text #reader{padding-bottom:calc(44vh + 26px)}
+  body.mode-text.map-off #reader{padding-bottom:130px}
+  body.mode-text #now .nr:nth-child(n+3){display:none}
 }
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="backdrop"></div>
   <aside id="side">
     <div id="head">
       <h1>《我们生活在南京》<span>时间轴地图</span></h1>

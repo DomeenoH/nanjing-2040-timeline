@@ -102,7 +102,7 @@
 
   // ---------- 地图 ----------
   const map = L.map("map",{zoomControl:false, minZoom:11, maxZoom:18, zoomSnap:.5}).setView([32.0455,118.8030], 13);
-  L.control.zoom({position:"bottomright"}).addTo(map);
+  L.control.zoom({position:"bottomleft"}).addTo(map);
   const baseLayers = {
     road: L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",{subdomains:["1","2","3","4"],maxZoom:18,attribution:"底图 © 高德地图 · 坐标 WGS-84"}),
     img:  L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",{subdomains:["1","2","3","4"],maxZoom:18,attribution:"影像 © 高德地图"}),
@@ -117,11 +117,30 @@
     };
   });
   // 底部遮罩（时间轴 + 控制条）以上的可视区才是真正的“画布”：居中时按遮罩高度上移
-  function dockH(){
+  function dockOnlyH(){
     const d=document.getElementById("dock"), m=document.getElementById("main");
     if(!d||!m) return 0;
     const r=d.getBoundingClientRect(), mr=m.getBoundingClientRect();
     return Math.max(0, Math.min(mr.height*0.5, mr.bottom - r.top));
+  }
+  // 聚焦居中时：底部遮罩若被"贴底的详情卡"顶上来，可视区底边按卡片顶算
+  function dockH(){
+    const m=document.getElementById("main"); if(!m) return 0;
+    const mr=m.getBoundingClientRect(); let h=dockOnlyH();
+    const c=document.getElementById("card");
+    if(c){
+      const cr=c.getBoundingClientRect();
+      if(cr.height>0 && cr.top > mr.top + mr.height*0.22 && cr.bottom <= mr.bottom+2){
+        h=Math.max(h, mr.bottom - cr.top + 8);
+      }
+    }
+    return Math.min(h, mr.height*0.62);
+  }
+  let _dockVar=-1;
+  function syncDock(){
+    const h=Math.round(dockOnlyH());
+    if(h!==_dockVar){ _dockVar=h; document.documentElement.style.setProperty("--dockh", h+"px"); }
+    return h;
   }
   function flyToEvent(e){
     const z=Math.max(map.getZoom(), 15);
@@ -163,12 +182,12 @@
       {T:new Date(2019,11,1).getTime(), lb:"12-01", big:false},
       {T:new Date(2020,0,1).getTime(), lb:"2020-01", big:true},
       {T:new Date(2022,2,30).getTime(), lb:"2022", big:false},
-      {T:new Date(2024,11,31).getTime(), lb:"2024", big:false}
+      {T:new Date(2024,11,31).getTime(), lb:"2024", big:false, e1:true}
     ];
     ticks.forEach(t=>{
       const x=xOf(t.T)*100;
       const tk=document.createElement("div"); tk.className="tk"; tk.style.left=x+"%"; tlAxis.appendChild(tk);
-      const lb=document.createElement("div"); lb.className="lb"+(t.big?" big":"")+(t.e0?" e0":""); lb.style.left=x+"%"; lb.textContent=t.lb;
+      const lb=document.createElement("div"); lb.className="lb"+(t.big?" big":"")+(t.e0?" e0":"")+(t.e1?" e1":""); lb.style.left=x+"%"; lb.textContent=t.lb;
       if(x<3) lb.style.transform="translateX(0)";
       if(x>97) lb.style.transform="translateX(-100%)";
       tlAxis.appendChild(lb);
@@ -204,6 +223,7 @@
     const W=tlBars.clientWidth||600, lw=tlLabel.offsetWidth||170;
     tlLabel.style.left=Math.max(0,Math.min(W-lw,x*W-lw/2))+"px";
     renderNow();
+    syncDock();
   }
 
   // “此刻双线”面板：同一时刻，2019 线 / 2040 线 / 跨时空各自在发生什么
@@ -356,7 +376,7 @@
     const osm="https://www.openstreetmap.org/?mlat="+e.lat+"&mlon="+e.lng+"#map=17/"+e.lat+"/"+e.lng;
     const idx=state.view.findIndex(x=>x.s===e.s);
     cardEl.innerHTML=
-      '<div class="top"><span class="badge '+e.l+'">'+LINE_NAME[e.l]+'</span><span class="tchip">'+shapeSVG(ty.shape,ty.c,13,true)+ty.n+'</span><span class="kbadge" style="color:'+KIND[e.kd].c+';border-color:'+KIND[e.kd].c+'55" title="'+KIND[e.kd].hint+'"><i style="background:'+KIND[e.kd].c+'"></i>'+KIND[e.kd].n+'</span><span class="idx">'+(idx>=0?("第 "+(idx+1)+" / "+state.view.length+" 个节点"):"")+'</span></div>'+
+      '<div class="top"><span class="badge '+e.l+'">'+LINE_NAME[e.l]+'</span><span class="tchip">'+shapeSVG(ty.shape,ty.c,13,true)+ty.n+'</span><span class="kbadge" style="color:'+KIND[e.kd].c+';border-color:'+KIND[e.kd].c+'55" title="'+KIND[e.kd].hint+'"><i style="background:'+KIND[e.kd].c+'"></i>'+KIND[e.kd].n+'</span><span class="idx">'+(idx>=0?("第 "+(idx+1)+" / "+state.view.length+" 个节点"):"")+'</span><button id="cardToggle" title="展开/收起详情">▾</button></div>'+
       '<h2>'+esc(e.t)+'</h2>'+
       '<div class="times">'+times.join("")+'</div>'+
       (e.src?'<div class="src"><b>原文出处</b> · '+esc(e.src)+'</div>':'')+
@@ -366,9 +386,18 @@
       '<div class="sec">在场角色 / 所在场所 / 行动（'+(e.ch||[]).length+'）</div>'+rows+
       '<div class="pnote">坐标按小说中的真实地名定位（WGS-84），非原文给定经纬度；同一地点的多起事件在地图上做了 ≤200 m 散开。</div>'+
       (e.anchor!==null?'<div class="golink" id="goread">在原文中定位这一节 →</div>':'');
+    if(isMobile()) cardEl.classList.remove("min");
+    const ct=$("#cardToggle");
+    if(ct){ ct.textContent=cardEl.classList.contains("min")?"▴":"▾"; ct.onclick=(ev)=>{ ev.stopPropagation(); setCardMin(!cardEl.classList.contains("min")); }; }
     cardEl.classList.remove("flash"); void cardEl.offsetWidth; cardEl.classList.add("flash");
     const gr=$("#goread");
     if(gr) gr.onclick=()=>{ switchTab("read"); setTimeout(()=>scrollReaderTo(e.anchor),60); };
+  }
+
+  function setCardMin(v){
+    cardEl.classList.toggle("min", !!v);
+    const ct=$("#cardToggle"); if(ct) ct.textContent=v?"▴":"▾";
+    syncDock();
   }
 
   // ---------- 选择事件 ----------
@@ -384,6 +413,7 @@
     if(opt.setT!==false) setT(e.t0); else { state.active=activeAt(state.T); renderStrip(); syncDots(false); }
     if(opt.fly) flyToEvent(e);
     if(state.tab==="read" && e.anchor!==null && opt.fromReader!==true) scrollReaderTo(e.anchor);
+    if(isMobile() && state.tab==="list" && opt.fromReader!==true) closeSide();
   }
 
   function refresh(){
@@ -552,7 +582,27 @@
     else if(e.key==="Home"){ e.preventDefault(); if(state.view.length) selectEvent(state.view[0].s,{fly:true,setT:true}); }
     else if(e.key==="End"){ e.preventDefault(); if(state.view.length) selectEvent(state.view[state.view.length-1].s,{fly:true,setT:true}); }
   });
-  $("#menubtn").onclick=()=>$("#side").classList.toggle("open");
+  // ---------- 移动端适配 ----------
+  const mq = window.matchMedia("(max-width:1040px)");
+  function isMobile(){ return mq.matches; }
+  function placeLegend(){
+    const lg=document.getElementById("legend"), pane=document.getElementById("paneList"), main=document.getElementById("main");
+    if(!lg||!pane||!main) return;
+    if(mq.matches){
+      document.body.classList.add("mobile");
+      if(lg.parentNode!==pane){ pane.insertBefore(lg, document.getElementById("list")); }
+    } else {
+      document.body.classList.remove("mobile");
+      if(lg.parentNode!==main){ main.insertBefore(lg, document.getElementById("card")); }
+    }
+  }
+  function openSide(){ $("#side").classList.add("open"); $("#backdrop").classList.add("on"); }
+  function closeSide(){ $("#side").classList.remove("open"); $("#backdrop").classList.remove("on"); }
+  $("#menubtn").onclick=()=>{ $("#side").classList.contains("open")?closeSide():openSide(); };
+  $("#backdrop").onclick=closeSide;
+  if(mq.addEventListener) mq.addEventListener("change",()=>{ placeLegend(); closeSide(); setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} rCache=null; },80); });
+  else if(mq.addListener) mq.addListener(()=>{ placeLegend(); closeSide(); setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} rCache=null; },80); });
+  placeLegend();
   $("#lgAll").onclick=()=>{ state.types=new Set(TYPES.map(t=>t.k)); renderLegend(); refresh(); };
 
   // ---------- 版式切换：地图版 / 文字版（地图可半屏、浮窗、收起） ----------
@@ -604,9 +654,11 @@
     else if(/#text-off/.test(location.hash)){ LAY.mode="text"; LAY.mapMode="off"; }
     else if(/#text/.test(location.hash)){ LAY.mode="text"; LAY.mapMode="half"; }
     applyLayout();
+    syncDock();
     if(LAY.mode==="text" && state.tab!=="read") switchTab("read");
   },250);
   map.on("zoomend",()=>{ rCache=null; });
+  map.on("dragstart",()=>{ if(isMobile() && !cardEl.classList.contains("min")) setCardMin(true); });
 })();
 </script>
 </body>
