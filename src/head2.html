@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>《我们生活在南京》时间轴地图 · 原文联动</title>
+<meta name="description" content="《我们生活在南京》全书 121 个事件节点的真实地理时间轴：同一时刻只点亮正在发生的事件，原文读到哪里，地图就跟到哪里。">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="南京2040">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -182,6 +191,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #legend .lt span{cursor:pointer;color:var(--A);letter-spacing:0}
 #legend .lt .lgtog{margin-right:8px}
 #legend .lt .lgtog.off{color:var(--txt3);text-decoration:line-through}
+#lgFold{display:none}
 #legend .li{display:flex;align-items:center;gap:7px;padding:2.5px 4px;border-radius:6px;cursor:pointer;user-select:none}
 #legend .li:hover{background:var(--panel2)}
 #legend .li.off{opacity:.32}
@@ -194,6 +204,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #base button{background:transparent;border:1px solid transparent;color:var(--txt2);font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;text-align:left;font-family:inherit}
 #base button.on{background:#22303f;color:#fff;border-color:#3d5570}
 #menubtn{display:none}
+#baseCycle{display:none}
 #layout{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:930;display:flex;gap:2px;background:rgba(22,29,39,.95);border:1px solid var(--line);border-radius:99px;padding:3px;box-shadow:0 6px 22px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
 #layout button{background:transparent;border:none;color:var(--txt3);font-size:11.5px;padding:4px 12px;border-radius:99px;cursor:pointer;font-family:inherit;white-space:nowrap}
 #layout button:hover{color:var(--txt)}
@@ -211,7 +222,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #now .nr .lb{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;color:#08111a}
 #now .nr .ce{font-size:13px;line-height:1;flex:0 0 auto}
 #now .nr .nm{flex:0 0 auto;font-weight:700;color:#fff;font-size:12px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#now .nr .ac{flex:1 1 auto;min-width:0;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#now .nr .ax{flex:1 1 auto;min-width:0;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #now .nr .more{flex:0 0 auto;font-size:10px;color:var(--txt3)}
 body.mode-text.map-pop #now{display:none!important}
 #backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:895}
@@ -251,58 +262,135 @@ body.mode-text.map-pop #hint{display:none}
 body.mode-text.map-off #main{display:none}
 
 @media (max-width:1040px){
-  body.mode-text #side{position:static;transform:none;width:100%;flex-basis:auto;box-shadow:none}
-  body.mode-text #menubtn{display:none}
-  body.mode-text #main,body.mode-text.map-pop #main{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:44vh;min-width:0;border-radius:16px 16px 0 0;border-left:none;border-right:none;border-bottom:none;z-index:885}
-  body.mode-text.map-off #main{display:none}
-  body.mode-text #card,body.mode-text #legend,body.mode-text #tl,body.mode-text #base{display:none}
-  body.mode-text #dock{padding:8px 10px 9px}
-  body.mode-text #bar input[type=range]{width:110px}
-  body.mode-text #head{padding-top:44px}
-  body.mode-text #rhead{padding-top:8px}
-  #layout{top:8px}
-}
+  /* ---------- 顶栏：菜单 / 版式 / 底图循环 ---------- */
+  #menubtn{display:flex;position:absolute;left:8px;top:calc(8px + env(safe-area-inset-top));z-index:950;background:rgba(22,29,39,.94);border:1px solid var(--line);color:var(--txt);border-radius:10px;width:38px;height:38px;align-items:center;justify-content:center;font-size:16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  #layout{top:calc(8px + env(safe-area-inset-top));padding:2px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  #layout button{padding:5px 10px;font-size:11.5px}
+  #base{display:none}
+  #baseCycle{display:flex;position:absolute;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:940;height:38px;align-items:center;gap:4px;background:rgba(22,29,39,.94);border:1px solid var(--line);color:var(--txt2);border-radius:10px;padding:0 10px;font-size:11.5px;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  #baseCycle:after{content:"▾";font-size:9px;color:var(--txt3)}
+  #toast{top:calc(54px + env(safe-area-inset-top))}
 
-@media (max-width:1040px){
-  #side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;width:min(360px,86vw);flex-basis:auto;box-shadow:10px 0 40px rgba(0,0,0,.6);z-index:900}
+  /* ---------- 抽屉 ---------- */
+  #side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .22s ease;width:min(344px,88vw);flex-basis:auto;box-shadow:10px 0 40px rgba(0,0,0,.6);z-index:1100}
   #side.open{transform:none}
   #backdrop.on{display:block}
-  #menubtn{display:flex;position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:950;background:rgba(22,29,39,.95);border:1px solid var(--line);color:var(--txt);border-radius:11px;width:42px;height:42px;align-items:center;justify-content:center;font-size:17px;cursor:pointer}
-  #layout{top:calc(10px + env(safe-area-inset-top));padding:3px}
-  #layout button{padding:5px 10px;font-size:12px}
-  #base{left:auto;right:10px;top:calc(10px + env(safe-area-inset-top));padding:4px}
-  #base button{padding:4px 7px;font-size:10.5px}
-  #card{left:8px;right:8px;top:auto;bottom:calc(var(--dockh,150px) + 8px);width:auto;max-height:min(40%,calc(100% - var(--dockh,150px) - 18px));border-radius:14px;padding:12px 13px 10px}
-  #card h2{font-size:15.5px}
-  #cardToggle{display:inline-flex}
+  #head{padding:calc(12px + env(safe-area-inset-top)) 12px 6px}
+  #head h1{font-size:15.5px}
+  #head p{display:none}
+  body.side-open #layout,body.side-open #baseCycle,body.side-open #menubtn{display:none}
+  #stats{margin-top:5px;gap:4px;font-size:10px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+  #stats::-webkit-scrollbar{display:none}
+  #stats i{padding:0 6px;flex:0 0 auto}
+  #stats i:nth-child(2){display:none}
+  #tabs button{padding:8px 0 7px;font-size:12.5px}
+  #searchwrap{padding:6px 10px 2px}
+  #search{padding:7px 10px;font-size:16px;border-radius:8px}
+  #searchwrap,#chips,#kchips{flex:0 0 auto}
+  #chips,#kchips{flex-wrap:nowrap;overflow-x:auto;padding:4px 10px 5px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #chips::-webkit-scrollbar,#kchips::-webkit-scrollbar{display:none}
+  .chip,.kchip{flex:0 0 auto}
+  .chip{padding:4px 10px;font-size:11.5px}
+  .kchip{padding:3px 8px;font-size:11px}
+  #kchips .kl{flex:0 0 auto;position:sticky;left:0;background:var(--panel);padding-right:2px;z-index:1}
+  #list{padding:0 6px calc(80px + env(safe-area-inset-bottom))}
+  .grp{padding:8px 6px 2px;font-size:10px}
+  .ev{padding:6px;gap:6px;border-radius:7px}
+  .ev .d1{font-size:10px}
+  .ev .t1{font-size:12.5px;line-height:1.4}
+  #rhead{padding:6px 10px 5px;font-size:11px}
+  #rhead .now{font-size:11.5px}
+  #reader{padding:4px 14px calc(110px + env(safe-area-inset-bottom))}
+  .rp{font-size:15px;line-height:1.92;margin-bottom:11px;padding-left:5px}
+  .rh{font-size:14.5px;margin:18px 0 8px}
+
+  /* 图例进抽屉 */
   #legend{display:none}
-  body.mobile:not(.mode-text) #legend{display:block;position:static;width:auto;margin:0 12px 8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px}
-  #bar{align-self:stretch;gap:6px;padding:5px 8px}
-  #bar button{width:36px;height:36px;flex:0 0 auto}
-  #bar #play{padding:0 11px;font-size:12px;white-space:nowrap}
-  .leaflet-control-zoom{display:none}
+  body.mobile:not(.mode-text) #legend{display:block;position:static;width:auto;margin:0 10px 6px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:11px}
+  body.mobile:not(.mode-text) #legend .lt{margin-bottom:3px}
+  body.mobile:not(.mode-text) #lgFold{display:inline;color:var(--accent)}
+  body.mobile:not(.mode-text) #legend.closed #lgItems,body.mobile:not(.mode-text) #legend.closed .lines{display:none}
+  body.mobile:not(.mode-text) #legend.closed .lt{margin-bottom:0}
+  body.mobile:not(.mode-text) #legend.closed{padding:6px 8px}
+  body.mobile:not(.mode-text) #legend .li{padding:2px 3px}
+  body.mobile:not(.mode-text) #legend .lines{margin-top:5px;padding-top:5px}
+
+  /* ---------- 贴底详情卡：默认紧凑摘要，点 ▾ 展开 ---------- */
+  #card{left:6px;right:6px;top:auto;bottom:calc(var(--dockh,150px) + 6px);width:auto;max-height:min(46%,calc(100% - var(--dockh,150px) - 16px));border-radius:12px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+  #card .top{gap:5px;margin-bottom:4px}
+  #card .idx{font-size:10px}
+  #card h2{font-size:14.5px;line-height:1.35;margin:0 0 4px}
+  #card .times{gap:1px;margin-bottom:4px}
+  .trow{font-size:11px;gap:6px}
+  .trow b{flex-basis:46px;font-size:10px}
+  .place{padding:5px 8px;margin-bottom:6px;border-radius:8px}
+  .place .p1{font-size:12px}
+  .place .p2{font-size:10.5px;gap:6px;margin-top:2px}
+  .desc{font-size:12.5px;line-height:1.65;margin-bottom:6px}
+  .cause{font-size:11.5px;padding:5px 8px;margin-bottom:6px}
+  .sec{margin:6px 0 3px}
+  .ch{padding:5px 8px;margin-bottom:4px}
+  .ch .a{font-size:11.5px;line-height:1.55}
+  .src{font-size:10.5px;margin-bottom:6px}
+  .pnote{font-size:10px}
+  #cardToggle{display:inline-flex;width:26px;height:26px;font-size:12px;margin-left:4px}
+  #card.min{overflow:hidden;max-height:none!important}
+  #card.min .times .trow:not(:last-child){display:none}
+  #card.min h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  #card.min .times{margin-bottom:0}
+  #card.min .top{flex-wrap:nowrap}
+  #card.min .idx{display:none}
+  #card.min #cardToggle{margin-left:auto}
+  #card.min .place{display:block;padding:0;background:none;border:none;margin-bottom:0}
+  #card.min .place .p1{font-size:11.5px;color:var(--txt2);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #card.flash{animation:none}
+
+  /* ---------- 底部单面板：此刻双线(横向滚动) + 时间轴 + 控制条 ---------- */
+  #dock{padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px;background:rgba(13,17,23,.95);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+  #now{display:none;width:100%;padding:0;background:none;border:none;box-shadow:none;backdrop-filter:none;align-items:center;gap:4px}
+  #now.on{display:flex}
+  #now .nt{margin:0;flex:0 0 auto;font-size:10px;letter-spacing:0;gap:0}
+  #now .nt b{font-size:10px;letter-spacing:0;color:var(--txt3);font-weight:600}
+  #now .nt span{display:none}
+  #nowRows{display:flex;gap:4px;overflow-x:auto;flex:1 1 auto;min-width:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #nowRows::-webkit-scrollbar{display:none}
+  #now .nr{flex:0 0 auto;max-width:74vw;padding:2px 6px;gap:4px;font-size:11px;line-height:1.5;border-radius:7px;background:rgba(22,29,39,.9);border:1px solid var(--line);animation:none}
+  #now .nr.on{background:#1d2c3d;border-color:#33506e}
+  #now .nr .lb{font-size:9px;padding:0 5px}
+  #now .nr .ce{font-size:12px}
+  #now .nr .nm{font-size:11px;max-width:26%;font-weight:600}
+  #now .nr .more{font-size:9px}
+  #tl{height:52px;margin:0 2px}
+  #tlHead{top:0;bottom:14px}
+  #tlLabel{bottom:auto;top:-1px;margin:0;font-size:10px;padding:1px 6px;border-radius:5px;line-height:1.55;box-shadow:none;font-weight:600}
+  #tlBars{top:20px;height:14px}
+  .bar{top:2px;height:9px}
+  .bardot{width:14px;height:14px;margin-left:-7px}
+  #tlAxis{top:34px;height:18px}
+  #tlAxis .tk{top:-3px;height:7px}
+  #tlAxis .lb{top:8px;font-size:9.5px}
   #tlAxis .lb:not(.big){display:none}
   #tlAxis .lb.e0,#tlAxis .lb.e1{display:none}
-  #bar input[type=range]{flex:1 1 auto;width:auto;min-width:50px}
-  #cnt{min-width:0;font-size:11px}
+  #bar{align-self:stretch;gap:5px;padding:3px 6px;border-radius:11px;background:rgba(22,29,39,.7);box-shadow:none;border-color:transparent}
+  #bar button{width:32px;height:32px;flex:0 0 auto;font-size:12px}
+  #bar #play{padding:0 9px;font-size:11.5px;white-space:nowrap}
+  #bar input[type=range]{flex:1 1 auto;width:auto;min-width:40px;margin:0}
+  #cnt{min-width:0;font-size:10.5px;white-space:nowrap}
   #hint{display:none}
-  #dock{padding:12px 8px calc(8px + env(safe-area-inset-bottom))}
-  #tl{height:58px;margin:0 2px}
-  #tlBars{top:8px}
-  #tlAxis{top:28px}
-  #now{width:100%;padding:7px 9px 8px;border-radius:11px}
-  #now .nr{padding:5px 4px;font-size:12.5px}
-  #now .nr:nth-child(n+4){display:none}
-  #search{padding:9px 11px;font-size:16px}
-  .chip{padding:5px 11px;font-size:12px}
-  .kchip{padding:4px 9px;font-size:11.5px}
-  .ev{padding:8px}
-  .ev .t1{font-size:13px}
-  #tabs button{padding:10px 0 9px}
-  #reader{padding:6px 14px 120px}
-  .rp{font-size:15px;line-height:2.05}
-  body.mode-text #reader{padding-bottom:calc(44vh + 26px)}
-  body.mode-text.map-off #reader{padding-bottom:130px}
+  .leaflet-control-zoom{display:none}
+  .leaflet-bottom.leaflet-right{top:calc(50px + env(safe-area-inset-top));bottom:auto;right:4px;left:auto}
+  .leaflet-control-attribution{font-size:9px!important;padding:1px 5px!important;border-radius:4px}
+
+  /* ---------- 文字版（手机）：正文全屏，地图半屏贴底 ---------- */
+  body.mode-text #side{position:static;transform:none;width:100%;flex-basis:auto;box-shadow:none}
+  body.mode-text #menubtn{display:none}
+  body.mode-text #main,body.mode-text.map-pop #main{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:44vh;min-width:0;border-radius:16px 16px 0 0;border:none;z-index:885}
+  body.mode-text.map-off #main{display:none}
+  body.mode-text #card,body.mode-text #legend,body.mode-text #tl,body.mode-text #base,body.mode-text #baseCycle{display:none}
+  body.mode-text #head{padding-top:calc(46px + env(safe-area-inset-top))}
+  body.mode-text #rhead{padding:6px 14px 5px}
+  body.mode-text #reader{padding:4px 14px calc(44vh + 24px)}
+  body.mode-text.map-off #reader{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
   body.mode-text #now .nr:nth-child(n+3){display:none}
 }
 </style>
@@ -344,8 +432,9 @@ body.mode-text.map-off #main{display:none}
       <button data-b="img">卫星影像</button>
       <button data-b="dark">深色简洁</button>
     </div>
+    <button id="baseCycle" title="切换底图">街道</button>
     <div id="legend">
-      <div class="lt"><b style="letter-spacing:1px;color:var(--txt2)">事件类型</b><span id="lgActors" class="lgtog">人物</span><span id="lgAll">全选</span></div>
+      <div class="lt"><b style="letter-spacing:1px;color:var(--txt2)">事件类型</b><span id="lgFold" class="lgtog">展开</span><span id="lgActors" class="lgtog">人物</span><span id="lgAll">全选</span></div>
       <div id="lgItems"></div>
       <div class="lines">
         <span><i style="background:var(--A)"></i>2019 线</span>
@@ -368,7 +457,8 @@ body.mode-text.map-off #main{display:none}
       <div id="tl">
         <div id="tlAxis"></div>
         <div id="tlBars"></div>
-        <div id="tlHead"><div id="tlLabel"></div></div>
+        <div id="tlHead"></div>
+        <div id="tlLabel"></div>
       </div>
       <div id="bar">
         <button id="prev" title="上一个事件（←）">◀</button>

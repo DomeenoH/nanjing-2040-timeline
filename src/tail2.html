@@ -109,13 +109,20 @@
     dark: L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}",{subdomains:["1","2","3","4"],maxZoom:18,attribution:"底图 © 高德地图"})
   };
   let curBase = baseLayers.road; curBase.addTo(map);
-  document.querySelectorAll("#base button").forEach(b=>{
-    b.onclick=()=>{
-      document.querySelectorAll("#base button").forEach(x=>x.classList.remove("on"));
-      b.classList.add("on");
-      map.removeLayer(curBase); curBase = baseLayers[b.dataset.b]; curBase.addTo(map); curBase.bringToBack();
-    };
-  });
+  const BASE_NAME = {road:"街道", img:"卫星", dark:"深色"}, BASE_ORDER = ["road","img","dark"];
+  function setBase(k){
+    document.querySelectorAll("#base button").forEach(x=>x.classList.toggle("on", x.dataset.b===k));
+    if(curBase) map.removeLayer(curBase);
+    curBase = baseLayers[k]; curBase.addTo(map); curBase.bringToBack();
+    const bc = document.getElementById("baseCycle"); if(bc) bc.textContent = BASE_NAME[k];
+  }
+  document.querySelectorAll("#base button").forEach(b=>{ b.onclick=()=>setBase(b.dataset.b); });
+  const baseCycleEl = document.getElementById("baseCycle");
+  if(baseCycleEl) baseCycleEl.onclick = ()=>{
+    const on = document.querySelector("#base button.on");
+    const cur = on ? on.dataset.b : "road";
+    setBase(BASE_ORDER[(BASE_ORDER.indexOf(cur)+1)%BASE_ORDER.length]);
+  };
   // 底部遮罩（时间轴 + 控制条）以上的可视区才是真正的“画布”：居中时按遮罩高度上移
   function dockOnlyH(){
     const d=document.getElementById("dock"), m=document.getElementById("main");
@@ -347,7 +354,7 @@
     tlBars.innerHTML="";
     const x=xOf(state.T);
     tlHead.style.left=(x*100)+"%";
-    tlLabel.textContent=fmtT(state.T)+" ／ "+fmtT(state.T,21);
+    tlLabel.textContent = isMobile() ? fmtT(state.T) : (fmtT(state.T)+" ／ "+fmtT(state.T,21));
     const act=state.active;
     act.forEach((e,idx)=>{
       const a=xOf(e.t0)*100, b=xOf(e.t1)*100;
@@ -387,7 +394,7 @@
         '<span class="lb" style="background:var(--'+e.l+')">'+LBL[e.l]+'</span>'+
         '<span class="ce">'+emojiOf(who0)+'</span>'+
         '<span class="nm">'+esc(c[0]||e.t)+'</span>'+
-        '<span class="ac">'+esc(c[2]||e.d)+'</span>'+more+'</div>';
+        '<span class="ax">'+esc(c[2]||e.d)+'</span>'+more+'</div>';
     }).join("");
     rows.querySelectorAll(".nr").forEach(r=>r.onclick=()=>selectEvent(+r.dataset.s,{fly:true,setT:false}));
   }
@@ -441,7 +448,7 @@
     // 滑块
     rangeEl.value = Math.round(xOf(state.T)*10000);
     // 计数
-    cntEl.textContent = state.active.length ? ("此刻 "+state.active.length+" 个事件") : "此刻无事件";
+    cntEl.textContent = state.active.length ? ((isMobile()?"":"此刻 ")+state.active.length+" 个事件") : ((isMobile()?"":"此刻 ")+"无事件");
   }
 
   // ---------- 列表 ----------
@@ -534,7 +541,8 @@
       '<div class="sec">在场角色 / 所在场所 / 行动（'+(e.ch||[]).length+'）</div>'+rows+
       '<div class="pnote">坐标按小说中的真实地名定位（WGS-84），非原文给定经纬度；同一地点的多起事件在地图上做了 ≤200 m 散开。</div>'+
       (e.anchor!==null?'<div class="golink" id="goread">在原文中定位这一节 →</div>':'');
-    if(isMobile()) cardEl.classList.remove("min");
+    if(isMobile()) cardEl.classList.toggle("min", state.cardMin!==false);
+    else cardEl.classList.remove("min");
     const ct=$("#cardToggle");
     if(ct){ ct.textContent=cardEl.classList.contains("min")?"▴":"▾"; ct.onclick=(ev)=>{ ev.stopPropagation(); setCardMin(!cardEl.classList.contains("min")); }; }
     cardEl.classList.remove("flash"); void cardEl.offsetWidth; cardEl.classList.add("flash");
@@ -543,6 +551,7 @@
   }
 
   function setCardMin(v){
+    state.cardMin = !!v;
     cardEl.classList.toggle("min", !!v);
     const ct=$("#cardToggle"); if(ct) ct.textContent=v?"▴":"▾";
     syncDock();
@@ -737,20 +746,23 @@
     const lg=document.getElementById("legend"), pane=document.getElementById("paneList"), main=document.getElementById("main");
     if(!lg||!pane||!main) return;
     if(mq.matches){
-      document.body.classList.add("mobile");
+      if(!document.body.classList.contains("mobile")){ document.body.classList.add("mobile"); lg.classList.add("closed"); setFoldLabel(); }
       if(lg.parentNode!==pane){ pane.insertBefore(lg, document.getElementById("list")); }
     } else {
       document.body.classList.remove("mobile");
       if(lg.parentNode!==main){ main.insertBefore(lg, document.getElementById("card")); }
     }
   }
-  function openSide(){ $("#side").classList.add("open"); $("#backdrop").classList.add("on"); }
-  function closeSide(){ $("#side").classList.remove("open"); $("#backdrop").classList.remove("on"); }
+  function openSide(){ $("#side").classList.add("open"); $("#backdrop").classList.add("on"); document.body.classList.add("side-open"); }
+  function closeSide(){ $("#side").classList.remove("open"); $("#backdrop").classList.remove("on"); document.body.classList.remove("side-open"); }
   $("#menubtn").onclick=()=>{ $("#side").classList.contains("open")?closeSide():openSide(); };
   $("#backdrop").onclick=closeSide;
   if(mq.addEventListener) mq.addEventListener("change",()=>{ placeLegend(); closeSide(); setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} rCache=null; },80); });
   else if(mq.addListener) mq.addListener(()=>{ placeLegend(); closeSide(); setTimeout(()=>{ try{ map.invalidateSize(); }catch(e){} rCache=null; },80); });
   placeLegend();
+  function setFoldLabel(){ const f=document.getElementById("lgFold"), lg=document.getElementById("legend"); if(f&&lg) f.textContent = lg.classList.contains("closed")?"展开":"收起"; }
+  const lgFoldEl=document.getElementById("lgFold");
+  if(lgFoldEl) lgFoldEl.onclick=(ev)=>{ ev.stopPropagation(); document.getElementById("legend").classList.toggle("closed"); setFoldLabel(); };
   $("#lgAll").onclick=()=>{ state.types=new Set(TYPES.map(t=>t.k)); renderLegend(); refresh(); };
   $("#lgActors").onclick=()=>{ state.actors=!state.actors; $("#lgActors").classList.toggle("off", !state.actors); syncActors(); };
 
@@ -759,6 +771,7 @@
   try{ const sv=JSON.parse(localStorage.getItem("nj_layout")||"null"); if(sv&&sv.mode){ LAY.mode=sv.mode; LAY.mapMode=sv.mapMode||"half"; } }catch(err){}
   const MM_NAME = {half:"半屏", pop:"浮窗", off:"收起"};
   function applyLayout(){
+    if(isMobile() && LAY.mapMode==="pop") LAY.mapMode="half"; // 手机上浮窗退化为半屏
     const b=document.body;
     b.classList.toggle("mode-text", LAY.mode==="text");
     b.classList.toggle("map-pop", LAY.mode==="text" && LAY.mapMode==="pop");
@@ -784,7 +797,7 @@
       },140);
     };
   });
-  $("#mapMode").onclick=()=>{ LAY.mapMode = LAY.mapMode==="half"?"pop":(LAY.mapMode==="pop"?"off":"half"); applyLayout(); };
+  $("#mapMode").onclick=()=>{ LAY.mapMode = isMobile() ? (LAY.mapMode==="half"?"off":"half") : (LAY.mapMode==="half"?"pop":(LAY.mapMode==="pop"?"off":"half")); applyLayout(); };
 
   // ---------- 初始化 ----------
   const counts={A:0,B:0,X:0,N:0}; ALL.forEach(e=>counts[e.l]++);
@@ -808,6 +821,10 @@
   },250);
   map.on("zoomend",()=>{ rCache=null; if(state._actorKey!=="off"){ state._actorKey=null; syncActors(); } });
   map.on("dragstart",()=>{ if(isMobile() && !cardEl.classList.contains("min")) setCardMin(true); });
+  // PWA：注册 Service Worker（仅 https / localhost）
+  if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")){
+    window.addEventListener("load",()=>{ navigator.serviceWorker.register("./sw.js").catch(()=>{}); });
+  }
 })();
 </script>
 </body>
