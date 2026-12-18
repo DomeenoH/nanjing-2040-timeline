@@ -143,7 +143,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #bar #play{width:auto;padding:0 13px;font-size:12.5px;font-weight:600;gap:6px}
 #bar #play.on{background:#2c3f57;border-color:#4c6c90}
 #bar input[type=range]{width:210px;accent-color:var(--accent)}
-#cnt{font-size:11.5px;color:var(--txt2);font-variant-numeric:tabular-nums;min-width:70px;text-align:center}
+#cnt{font-size:11.5px;color:var(--txt2);font-variant-numeric:tabular-nums;min-width:70px;text-align:center;white-space:nowrap}
 #hint{font-size:10.5px;color:var(--txt3)}
 
 /* ---------- legend & basemap ---------- */
@@ -162,8 +162,53 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
 #base button{background:transparent;border:1px solid transparent;color:var(--txt2);font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer;text-align:left;font-family:inherit}
 #base button.on{background:#22303f;color:#fff;border-color:#3d5570}
 #menubtn{display:none}
+#layout{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:930;display:flex;gap:2px;background:rgba(22,29,39,.95);border:1px solid var(--line);border-radius:99px;padding:3px;box-shadow:0 6px 22px rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+#layout button{background:transparent;border:none;color:var(--txt3);font-size:11.5px;padding:4px 12px;border-radius:99px;cursor:pointer;font-family:inherit;white-space:nowrap}
+#layout button:hover{color:var(--txt)}
+#layout button.on{background:#22303f;color:#fff}
+#mapMode{color:var(--accent)!important}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(22,29,39,.96);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:12px;color:var(--txt2);z-index:860;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
+
+/* ---------- text mode: 正文为主体，地图半屏 / 浮窗 / 收起 ---------- */
+body.mode-text #side{flex:1 1 auto;width:auto;flex-basis:auto;border-right:none;min-width:0}
+body.mode-text #main{flex:0 0 46%;width:46%;min-width:360px;border-left:1px solid var(--line)}
+body.mode-text #head{padding-top:46px}
+body.mode-text #rhead{padding:10px clamp(16px,6vw,96px) 8px}
+body.mode-text #paneRead{max-width:900px;margin:0 auto;width:100%}
+body.mode-text #reader{padding:8px clamp(16px,6vw,96px) 130px}
+body.mode-text .rp{font-size:15px;line-height:2.12;margin-bottom:15px}
+body.mode-text .rh{font-size:15.5px}
+body.mode-text #legend{display:none}
+body.mode-text #card{width:356px}
+body.mode-text #dock{left:0}
+body.mode-text #layout{left:16px;transform:none}
+body.mode-text #hint{display:none}
+body.mode-text #bar{gap:6px;padding:5px 9px}
+body.mode-text #bar input[type=range]{width:118px}
+body.mode-text #cnt{min-width:0;font-size:11px}
+body.mode-text #side{z-index:1}
+body.mode-text #tlAxis .lb:not(.big){display:none}
+body.mode-text.map-pop #main{position:fixed;right:16px;bottom:92px;width:min(560px,46vw);height:min(420px,52vh);min-width:0;border:1px solid #33445a;border-radius:16px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.7);z-index:925;background:#0b0f14}
+body.mode-text.map-pop #tl,body.mode-text.map-pop #legend,body.mode-text.map-pop #base,body.mode-text.map-pop #card{display:none}
+body.mode-text.map-pop #dock{padding:8px 10px 9px;background:rgba(13,17,23,.92)}
+body.mode-text.map-pop #bar{width:100%;justify-content:center}
+body.mode-text.map-pop #bar input[type=range]{width:130px}
+body.mode-text.map-pop #hint{display:none}
+body.mode-text.map-off #main{display:none}
+
+@media (max-width:1040px){
+  body.mode-text #side{position:static;transform:none;width:100%;flex-basis:auto;box-shadow:none}
+  body.mode-text #menubtn{display:none}
+  body.mode-text #main,body.mode-text.map-pop #main{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:44vh;min-width:0;border-radius:16px 16px 0 0;border-left:none;border-right:none;border-bottom:none;z-index:885}
+  body.mode-text.map-off #main{display:none}
+  body.mode-text #card,body.mode-text #legend,body.mode-text #tl,body.mode-text #base{display:none}
+  body.mode-text #dock{padding:8px 10px 9px}
+  body.mode-text #bar input[type=range]{width:110px}
+  body.mode-text #head{padding-top:44px}
+  body.mode-text #rhead{padding-top:8px}
+  #layout{top:8px}
+}
 
 @media (max-width:1040px){
   #side{position:absolute;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .25s;width:340px;flex-basis:340px;box-shadow:10px 0 40px rgba(0,0,0,.6)}
@@ -224,6 +269,11 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
     </div>
     <div id="card"></div>
     <div id="toast"></div>
+    <div id="layout">
+      <button data-m="map" class="on">地图版</button>
+      <button data-m="text">文字版</button>
+      <button id="mapMode" style="display:none">地图：半屏</button>
+    </div>
     <div id="dock">
       <div id="tl">
         <div id="tlAxis"></div>
@@ -236,7 +286,7 @@ body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacS
         <button id="next" title="下一个事件（→）">▶</button>
         <input id="range" type="range" min="0" max="10000" value="0">
         <span id="cnt">—</span>
-        <span id="hint">拖动时间轴查看任意时刻</span>
+        <span id="hint">←/→ 切换事件 · 空格播放 · 拖动查看任意时刻</span>
       </div>
     </div>
   </main>

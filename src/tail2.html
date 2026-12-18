@@ -114,6 +114,19 @@
       map.removeLayer(curBase); curBase = baseLayers[b.dataset.b]; curBase.addTo(map); curBase.bringToBack();
     };
   });
+  // 底部遮罩（时间轴 + 控制条）以上的可视区才是真正的“画布”：居中时按遮罩高度上移
+  function dockH(){
+    const d=document.getElementById("dock"), m=document.getElementById("main");
+    if(!d||!m) return 0;
+    const r=d.getBoundingClientRect(), mr=m.getBoundingClientRect();
+    return Math.max(0, Math.min(mr.height*0.5, mr.bottom - r.top));
+  }
+  function flyToEvent(e){
+    const z=Math.max(map.getZoom(), 15);
+    const p=map.project(L.latLng(wgs2gcj(e._lat,e._lng)), z);
+    const c=map.unproject(L.point(p.x, p.y + dockH()/2), z);
+    map.flyTo(c, z, {duration:.7});
+  }
   const dotLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const markers = {};
@@ -227,7 +240,7 @@
         pts.forEach(p=>L.circleMarker(p,{radius:3,color:"#0b0f14",weight:1,fillColor:r.color,fillOpacity:1}).addTo(routeLayer));
       });
     }
-    if(fly && sel){ map.flyTo(wgs2gcj(sel._lat,sel._lng), Math.max(map.getZoom(),15), {duration:.7}); }
+    if(fly && sel){ flyToEvent(sel); }
   }
 
   function setT(T){
@@ -344,7 +357,7 @@
     if(row && state.tab==="list") row.scrollIntoView({block:"nearest",behavior:"smooth"});
     renderCard();
     if(opt.setT!==false) setT(e.t0); else { state.active=activeAt(state.T); renderStrip(); syncDots(false); }
-    if(opt.fly) map.flyTo(wgs2gcj(e._lat,e._lng), Math.max(map.getZoom(),15), {duration:.7});
+    if(opt.fly) flyToEvent(e);
     if(state.tab==="read" && e.anchor!==null && opt.fromReader!==true) scrollReaderTo(e.anchor);
   }
 
@@ -487,9 +500,9 @@
   }
 
   // ---------- 控件 ----------
-  $("#prev").onclick=()=>step(-1);
-  $("#next").onclick=()=>step(1);
-  $("#play").onclick=togglePlay;
+  $("#prev").onclick=function(){ step(-1); this.blur(); };
+  $("#next").onclick=function(){ step(1); this.blur(); };
+  $("#play").onclick=function(){ togglePlay(); this.blur(); };
   rangeEl.addEventListener("input",()=>{
     stopPlay();
     const T=tOf(+rangeEl.value/10000);
@@ -503,13 +516,51 @@
   });
   $("#search").addEventListener("input",e=>{ state.q=e.target.value; refresh(); });
   document.addEventListener("keydown",e=>{
-    if(e.target && (e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")) return;
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    const t=e.target||{};
+    const tag=(t.tagName||"").toUpperCase();
+    if(tag==="TEXTAREA"||t.isContentEditable) return;
+    if(tag==="INPUT" && t.type!=="range") return;   // 文本框里不抢键；滑块上照常切事件
     if(e.key==="ArrowLeft"){ e.preventDefault(); step(-1); }
     else if(e.key==="ArrowRight"){ e.preventDefault(); step(1); }
     else if(e.key===" "){ e.preventDefault(); togglePlay(); }
+    else if(e.key==="Home"){ e.preventDefault(); if(state.view.length) selectEvent(state.view[0].s,{fly:true,setT:true}); }
+    else if(e.key==="End"){ e.preventDefault(); if(state.view.length) selectEvent(state.view[state.view.length-1].s,{fly:true,setT:true}); }
   });
   $("#menubtn").onclick=()=>$("#side").classList.toggle("open");
   $("#lgAll").onclick=()=>{ state.types=new Set(TYPES.map(t=>t.k)); renderLegend(); refresh(); };
+
+  // ---------- 版式切换：地图版 / 文字版（地图可半屏、浮窗、收起） ----------
+  const LAY = {mode:"map", mapMode:"half"};
+  try{ const sv=JSON.parse(localStorage.getItem("nj_layout")||"null"); if(sv&&sv.mode){ LAY.mode=sv.mode; LAY.mapMode=sv.mapMode||"half"; } }catch(err){}
+  const MM_NAME = {half:"半屏", pop:"浮窗", off:"收起"};
+  function applyLayout(){
+    const b=document.body;
+    b.classList.toggle("mode-text", LAY.mode==="text");
+    b.classList.toggle("map-pop", LAY.mode==="text" && LAY.mapMode==="pop");
+    b.classList.toggle("map-off", LAY.mode==="text" && LAY.mapMode==="off");
+    document.querySelectorAll("#layout button[data-m]").forEach(x=>x.classList.toggle("on", x.dataset.m===LAY.mode));
+    const mm=$("#mapMode");
+    mm.style.display = LAY.mode==="text" ? "" : "none";
+    mm.textContent = "地图："+MM_NAME[LAY.mapMode];
+    try{ localStorage.setItem("nj_layout", JSON.stringify(LAY)); }catch(err){}
+    setTimeout(()=>{ try{ map.invalidateSize(); }catch(err){} rCache=null; }, 60);
+  }
+  document.querySelectorAll("#layout button[data-m]").forEach(b=>{
+    b.onclick=()=>{
+      const m=b.dataset.m;
+      if(m===LAY.mode) return;
+      LAY.mode=m;
+      if(m==="text" && state.tab!=="read") switchTab("read");
+      applyLayout();
+      if(m==="text") setTimeout(()=>{
+        ensureCache();
+        const e=ALL.find(x=>x.s===state.sel);
+        if(e && e.anchor!==null){ rCurPara=-1; scrollReaderTo(e.anchor); onReaderScroll(); }
+      },140);
+    };
+  });
+  $("#mapMode").onclick=()=>{ LAY.mapMode = LAY.mapMode==="half"?"pop":(LAY.mapMode==="pop"?"off":"half"); applyLayout(); };
 
   // ---------- 初始化 ----------
   const counts={A:0,B:0,X:0,N:0}; ALL.forEach(e=>counts[e.l]++);
@@ -520,10 +571,15 @@
   state.T=(first||ALL[0]).t0;
   renderCard(); setT(state.T);
   setTimeout(()=>{
-    map.fitBounds([[32.0150,118.7550],[32.0700,118.8550]],{padding:[30,30]});
+    map.fitBounds([[32.0150,118.7550],[32.0700,118.8550]],{paddingTopLeft:[30,30],paddingBottomRight:[30,Math.max(30,dockH())]});
     const hs=(location.hash.match(/s=(\d+)/)||[])[1];
     if(hs){ const e=ALL.find(x=>x.s==+hs); if(e) setTimeout(()=>selectEvent(e.s,{fly:true,setT:true}),300); }
     if(/#read/.test(location.hash)) switchTab("read");
+    if(/#text-pop/.test(location.hash)){ LAY.mode="text"; LAY.mapMode="pop"; }
+    else if(/#text-off/.test(location.hash)){ LAY.mode="text"; LAY.mapMode="off"; }
+    else if(/#text/.test(location.hash)){ LAY.mode="text"; LAY.mapMode="half"; }
+    applyLayout();
+    if(LAY.mode==="text" && state.tab!=="read") switchTab("read");
   },250);
   map.on("zoomend",()=>{ rCache=null; });
 })();
