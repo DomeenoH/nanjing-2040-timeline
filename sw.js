@@ -2,8 +2,8 @@
 // 页面导航：网络优先（在线总是最新），离线回退缓存的 index.html
 // 同源静态资源：缓存优先 + 后台更新
 // 高德瓦片 / Leaflet CDN：stale-while-revalidate，运行时缓存上限 600 条
-const VER = "nj-tl-v1";
-const TILE = "nj-tiles-v1";
+const VER = "nj-tl-v2";
+const TILE = "nj-tiles-v2";
 const CORE = [
   "./index.html",
   "./manifest.webmanifest",
