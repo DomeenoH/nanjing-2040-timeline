@@ -27,14 +27,27 @@
     e.src = mt.src || ""; e.kd = mt.kd || "exact";
     e._k = [e.t,e.p,e.d,e.c,(e.ch||[]).map(c=>c.join(" ")).join(" ")].join(" ").toLowerCase();
   });
-  // 同坐标微小散开（≤200m），详情仍显示真实坐标
+  // 同坐标散开：只给"同时正在发生"的事件错开（≤80m），不同时发生的落回真实坐标。
+  // 之前按整组序号散开，75 个梅花山庄事件里最后一个会被推到 325m 外，看着像定位漂移。
   (function(){
     const g={};
     ALL.forEach(e=>{ const k=e.lat.toFixed(4)+","+e.lng.toFixed(4); (g[k]=g[k]||[]).push(e); });
     Object.keys(g).forEach(k=>{
       const arr=g[k];
       if(arr.length<2){ arr.forEach(e=>{e._lat=e.lat;e._lng=e.lng;}); return; }
-      arr.forEach((e,i)=>{ const r=0.00034*Math.sqrt(i), a=i*2.399963; e._lat=e.lat+r*Math.sin(a); e._lng=e.lng+r*Math.cos(a)*1.15; });
+      const ends=[];
+      arr.slice().sort((a,b)=>a.t0-b.t0).forEach(e=>{
+        let c=ends.findIndex(end=>end<=e.t0);
+        if(c<0) c=ends.length;
+        ends[c]=e.t1; e._slot=c;
+      });
+      arr.forEach(e=>{
+        const s=e._slot||0;
+        if(!s){ e._lat=e.lat; e._lng=e.lng; return; }
+        const r=0.0006*Math.min(s,3), a=s*2.399963;
+        e._lat=e.lat+r*Math.sin(a);
+        e._lng=e.lng+r*Math.cos(a)*1.15;
+      });
     });
   })();
 
